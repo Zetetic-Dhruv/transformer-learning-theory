@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Presentation and query: how a trained model teaches itself</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap">
+<style>
+  /* Plain white, Times New Roman, default HTML formatting; only sizes are set. Tinos stands in where Times New Roman is not installed. */
+  :root { color-scheme: light; }
+  body {
+    background: #fff;
+    color: #000;
+    margin: 0;
+    font-family: "Times New Roman", Times, Tinos, serif;
+    font-size: 18px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 8px 32px;
+  }
+  .piece h1 { font-size: 1.6em; }
+  .text h2 { font-size: 1.3em; }
+  .text h3 { font-size: 1.1em; }
+  /* Wide math, code and tables scroll inside themselves instead of widening the page on phones. */
+  pre, table, mjx-container[display="true"] { display: block; overflow-x: auto; }
+  /* A turning plate sits in a square, so its quarter turn stays inside the same space. */
+  .turn { display: block; width: min(320px, 100%); aspect-ratio: 1; cursor: pointer; }
+  .turn img { width: 100%; height: 100%; object-fit: contain; transition: transform 0.9s ease-in-out; }
+  .turn[aria-pressed="true"] img { transform: rotate(-90deg); }
+  @media (prefers-reduced-motion: reduce) { .turn img { transition: none; } }
+  .turning { text-align: center; }
+  .turning .turn { margin: 0 auto; }
+  /* A side panel sits right of a vertical rule drawn like the horizontal ones; on narrow screens it moves below. */
+  .cols { display: flex; }
+  .cols > .text:first-child { flex: 1; min-width: 0; }
+  .vrule { flex: none; width: 0; margin: 0 20px; border: 1px inset; color: gray; }
+  .panel { flex: none; width: 270px; }
+  /* Panel images all show at one size, each fitted whole into the same square. */
+  .panel img { display: block; width: 240px; height: 240px; object-fit: contain; }
+  .panel p, .panel figure { margin: 0 0 1em; }
+  .panel figcaption { font-size: 0.8em; }
+  .panel p:empty { display: none; }
+  .cols .turning { position: sticky; top: 16px; }
+  /* Responses: the form uses the page's font, and neither the form nor a long email or link runs wider than the page. */
+  .responses h2 { font-size: 1.3em; }
+  .responses input, .responses textarea, .responses button { font: inherit; }
+  .responses input, .responses textarea { max-width: 100%; box-sizing: border-box; }
+  .responses dd { overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    .cols { display: block; }
+    .vrule { width: auto; height: 0; margin: 1.5em 0; }
+    .panel { width: auto; }
+    .panel p, .panel figure { display: inline-block; vertical-align: top; margin: 0 12px 12px 0; }
+    .panel img { width: 150px; height: 150px; }
+    .cols .turning { position: static; }
+  }
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<div><a href="#contents"><img src="data:image/png;base64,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" alt="Zetesis" height="32"></a></div>
+<div id="post"><noscript>This page needs JavaScript to show its sections.</noscript></div>
+
+<script>
+  const POST = {"title": "Presentation and query: how a trained model teaches itself", "date": "December 2026", "sections": [{"title": "Presentation", "file": "1 Presentation.md", "text": "Presentation is the frame through which the world is understood: what is shown, in what order, what is left out, what is taken together. Changes to the frame decide what can be learned, even from the same world. A learner whose training is over, such as a trained model whose weights no longer change, can still change its own frame. Its interpretation of the world is then its own, and it keeps evolving, with no teacher or other learner involved. One thing it can do with that is teach itself."}, {"title": "The exchange law", "file": "2 The exchange law.md", "text": "Inside that frame, all the learning and reasoning a trained model does while answering is an exchange. Part of what is presented becomes a question, and the rest becomes material for the question to work on. Each answer can become part of the next question. So the questions and answers grow more structured, in an order the questions themselves produce.\n\n**Questions built from answers.** Many formal frameworks build their questions out of answers. Three show it well.\n\n*Knuth's lattices.* In Kevin Knuth's lattices of questions, a question is defined by the statements that answer it. Take a die roll:\n\n- \"Is it even?\" is answered by \"even\", by \"odd\", or by any more specific statement, such as \"it is a 4\".\n- An answer to \"Which face?\" answers every question about the roll. Knuth calls such a question the central issue.\n- Asked together, \"Is it even?\" and \"Is it above 3?\" are answered by the combinations of their answers: 4 or 6; 2; 5; 1 or 3.\n\n*Counterfactuals.* Causal counterfactuals go further: an answer becomes part of the question, and the question then reaches what no question without it can. Toss two fair coins, U and V, independently, and let X = U. There are two worlds:\n\n- In world A, Y = X \u2295 V: Y equals X when V is 0, and is the opposite of X when V is 1.\n- In world B, Y = V, so Y does not depend on X.\n\nAsk three kinds of question:\n\n- *Seeing.* In both worlds, X and Y are independent fair coins, and each of the four outcomes has probability 1/4.\n- *Doing.* Set X by hand, to 0 or to 1. In both worlds, Y is still a fair coin.\n- *A question built from an answer.* We observe X = 1 and Y = 1, and ask what Y would have been had X been 0. The observed answer becomes part of the question first. In world A it determines V = 0, so Y would have been 0. In world B it determines V = 1, so Y would still have been 1.\n\nSo no question about what is seen or done tells the two worlds apart, but the question that contains an answer does. Observe X = 1 and Y = 0 instead, and the same question gets the opposite answer in each world. This is why counterfactuals form the top level of Pearl's causal hierarchy, above seeing and doing.\n\n*Lean proofs.* In Lean, a question is a goal: a hole whose type is the statement still to be proved. A tactic answers a goal in part. It fills the hole with a term that has smaller holes, and each smaller hole becomes a new goal. In induction, the goal for a larger case contains the answer for the smaller one. Take a sum over a list, written with an accumulator:\n\n```lean\ndef sumAcc : List Nat \u2192 Nat \u2192 Nat\n  | [],      acc => acc\n  | x :: xs, acc => sumAcc xs (acc + x)\n\ntheorem sumAcc_eq (l : List Nat) (acc : Nat) :\n    sumAcc l acc = acc + l.sum := by\n  induction l generalizing acc with\n  | nil => simp [sumAcc]\n  | cons x xs ih =>\n    -- ih : \u2200 acc, sumAcc xs acc = acc + xs.sum\n    simp only [sumAcc, ih, List.sum_cons]\n    omega\n```\n\n- `induction` turns the question into two goals: one for the empty list, and one for a list `x :: xs`. The second goal contains `ih`, the answer for the shorter list `xs`.\n- The recursive call uses the accumulator `acc + x`. So `ih` is usable only if it holds for every accumulator, and `generalizing acc` asks the earlier question in that general form.\n- Drop `generalizing acc` and the proof fails. `ih` then holds only for the original `acc`. Lean reports it as unused, and `omega` fails on the term `sumAcc xs (acc + x)`, about which `ih` says nothing.\n\nSo the way an earlier question is asked decides whether its answer can be used in the next one. Two things follow. A statement about every list reduces to one step: each answer is type-checked against the goal it fills, and the kernel checks the finished proof. And the goal state shown after each tactic is the next question, built from the answers so far. A model writing Lean, such as Leanstral, can read it through the language server before its next step.\n\nOne kind of order, inclusion, nests the questions, so that each is asked inside the answer to the last. Going from general to specific is one such order. So are going from a type to its subtypes, from a case to a smaller case of the same kind, and following the ranking a potential gives, as energy ranks the states of a physical system. A question that takes several pieces together branches into their combinations. It can tell apart far more possibilities than the same pieces asked about one at a time. The exchange law counts how much of what is presented becomes question and how much becomes material. That count does not decide the answer, because how the questions are built matters too. What it shows is how readily the input organizes itself into larger questions."}, {"title": "Homoiconicity", "file": "3 Homoiconicity.md", "text": "Programming languages have a word for a medium in which programs and data take the same form: homoiconic. A Lisp program is itself a list, so Lisp programs can read, build and run other programs.\n\n**A question built from data, in Lisp.** Start with Lisp itself. The program `(+ 1 2)` is a list of three items. A program can run it, then build a new program out of the answer and run that:\n\n```lisp\n(eval '(+ 1 2))                     ; => 3\n(list '* 2 (eval '(+ 1 2)))         ; => (* 2 3), a program built from the answer\n(eval (list '* 2 (eval '(+ 1 2))))  ; => 6\n```\n\nThe same idea lets questions arise from data. Here is a small world, written as lists. Three of them are facts. Two are rules, and a rule is a list too: a question that matches its first part can be asked as its second part.\n\n```lisp\n(defparameter *world*\n  '((parent tom bob)\n    (parent bob ann)\n    (parent ann joe)\n    (rule (ancestor ?x ?z) (parent ?x ?z))\n    (rule (ancestor ?x ?z) (and (parent ?x ?y) (ancestor ?y ?z)))))\n```\n\nThe program that asks contains nothing about parents or ancestors. It matches a question against each list in the world, in order:\n\n- A fact that matches gives an answer.\n- A rule whose first part matches gives the next question: its second part, with the matched values filled in.\n- The parts of an `and` are asked in order, and each answer is filled into the parts after it.\n\nHere is all of it, in Common Lisp:\n\n```lisp\n(setf *print-case* :downcase)   ; print symbols in lower case\n\n(defun var-p (x)            ; a variable is a symbol that starts with ?\n  (and (symbolp x) (char= (char (symbol-name x) 0) #\\?)))\n\n(defun walk (x b)           ; follow a variable to its value in the bindings b\n  (let ((pair (and (var-p x) (assoc x b))))\n    (if pair (walk (cdr pair) b) x)))\n\n(defun unify (x y b)        ; extend b so that x and y match, or return :fail\n  (if (eq b :fail)\n      :fail\n      (let ((x (walk x b)) (y (walk y b)))\n        (cond ((eql x y) b)\n              ((var-p x) (acons x y b))\n              ((var-p y) (acons y x b))\n              ((and (consp x) (consp y))\n               (unify (cdr x) (cdr y) (unify (car x) (car y) b)))\n              (t :fail)))))\n\n(defun fill-in (x b)        ; x with each variable replaced by its value\n  (let ((x (walk x b)))\n    (if (consp x) (cons (fill-in (car x) b) (fill-in (cdr x) b)) x)))\n\n(defvar *uses* 0)\n\n(defun fresh (x n)          ; new variable names for the n-th use of a rule\n  (cond ((var-p x) (intern (format nil \"~a~d\" (symbol-name x) n)))\n        ((consp x) (cons (fresh (car x) n) (fresh (cdr x) n)))\n        (t x)))\n\n(defun show (depth label x) ; print one line of the trace, indented by depth\n  (format t \"~&~a~a ~a~%\" (make-string (* 2 depth) :initial-element #\\Space) label x))\n\n(defun ask (q b depth)      ; every set of bindings that answers the question q\n  (show depth \"ask \" (fill-in q b))\n  (if (eq (first q) 'and)\n      (ask-all (rest q) b (1+ depth))\n      (loop for item in *world*\n            append (if (eq (first item) 'rule)\n                       (let* ((n (1+ *uses*))\n                              (b2 (unify (fresh (second item) n) q b)))\n                         (unless (eq b2 :fail)\n                           (setf *uses* n)\n                           (ask (fresh (third item) n) b2 (1+ depth))))\n                       (let ((b2 (unify item q b)))\n                         (unless (eq b2 :fail)\n                           (show (1+ depth) \"fact\" item)\n                           (list b2)))))))\n\n(defun ask-all (qs b depth) ; ask the parts in order; each answer is filled into the next\n  (if (null qs)\n      (list b)\n      (loop for b2 in (ask (first qs) b depth)\n            append (ask-all (rest qs) b2 depth))))\n```\n\nNow ask who Tom's descendants are. The program prints each question as it arises, indented by how deeply it is nested:\n\n```lisp\n(mapcar (lambda (b) (fill-in '?who b))\n        (ask '(ancestor tom ?who) '() 0))\n```\n\n```text\nask  (ancestor tom ?who)\n  ask  (parent tom ?who)\n    fact (parent tom bob)\n  ask  (and (parent tom ?y2) (ancestor ?y2 ?who))\n    ask  (parent tom ?y2)\n      fact (parent tom bob)\n    ask  (ancestor bob ?who)\n      ask  (parent bob ?who)\n        fact (parent bob ann)\n      ask  (and (parent bob ?y4) (ancestor ?y4 ?who))\n        ask  (parent bob ?y4)\n          fact (parent bob ann)\n        ask  (ancestor ann ?who)\n          ask  (parent ann ?who)\n            fact (parent ann joe)\n          ask  (and (parent ann ?y6) (ancestor ?y6 ?who))\n            ask  (parent ann ?y6)\n              fact (parent ann joe)\n            ask  (ancestor joe ?who)\n              ask  (parent joe ?who)\n              ask  (and (parent joe ?y8) (ancestor ?y8 ?who))\n                ask  (parent joe ?y8)\n=> (bob ann joe)\n```\n\nOnly the first question was asked from outside. Every other question was built from the world's own lists and from earlier answers. When `(parent tom ?y2)` is answered by `bob`, the next part is asked as `(ancestor bob ?who)`. Here `?y2` is the rule's `?y`, renamed for that use of the rule.\n\nThe questions nest as deep as the data goes. Three parent facts in a chain give three `ancestor` questions nested inside the first. The nesting stops where no fact answers `(parent joe ?who)`.\n\nThe data decides the order too:\n\n- Add the fact `(parent joe sam)`, and the same question nests one level deeper and also answers `sam`.\n- Put the two rules in the other order, and the questions are asked deepest first, so the answers come out as `joe`, `ann`, `bob`.\n\nThis is the core of a logic-programming query system. Abelson and Sussman build a fuller one in *Structure and Interpretation of Computer Programs*, section 4.4.\n\nA neural network is homoiconic in the same sense: it can both store data and run code, in one medium. At every attention step, each position's state is used in three ways: as a question put to the other positions, as a label their questions are matched against, and as material those questions draw in. What the step finds is written back into the same states, so the next step's questions are built from the last step's answers. The questions are not written from outside the network. They arise from the input, and so does the order in which they are asked.\n\n**A question the network builds for itself.** Take a prompt in which the pair \"A B\" appeared earlier and \"A\" has just appeared again. A trained transformer predicts \"B\", and two attention steps are enough:\n\n- In the first step, each position attends to the position just before it and writes into its own state which token that was. After this step, the state at \"B\" also contains \"preceded by A\".\n- In the second step, the latest \"A\" forms a question: which position was preceded by A? The question can be matched only because the first step wrote its answer into the states. It finds the position of \"B\", and \"B\" is copied out as the prediction.\n\nThe question \"what came after A last time?\" is nowhere in the prompt. The network built it from its own earlier answer, and it could do so only because the first step came before the second. This two-step pattern, called an induction head, appears across trained transformers. It forms during training at the point where learning from the prompt improves sharply (Olsson et al. 2022).\n\nThis is the self emergence of ordered query: the network's questions, and the order in which it asks them, come from its own answers."}, {"title": "Chains of reasoning", "file": "4 Chains of reasoning.md", "text": ""}, {"title": "The appearance of intelligence", "file": "5 The appearance of intelligence.md", "text": ""}, {"title": "Endpoints", "file": "6 Endpoints.md", "text": "A frame produces more than answers. It also produces new questions, and an order in which to ask them. Those questions can remix the world, mask parts of it, or even add the learner's own knowledge back into the way the world is presented to it. With limited time to think and to answer, a learner has to stop somewhere. Where it stops decides how far its questions get, and which answers it reaches."}, {"title": "Training", "file": "7 Training.md", "text": ""}, {"title": "Design", "file": "8 Design.md", "text": ""}, {"title": "Tools", "file": "9 Tools.md", "text": ""}, {"title": "Leanstral examples", "file": "10 Leanstral examples.md", "text": ""}]};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+    options: { enableMenu: false },
+    startup: {
+      typeset: false,
+      ready() {
+        MathJax.startup.defaultReady();
+        MathJax.startup.promise.then(() => window.typesetPost && window.typesetPost());
+      },
+    },
+  };
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+(() => {
+  const main = document.getElementById('post');
+  const pieces = POST.sections.map((section, s) => ({ ...section, id: `${s + 1}` }));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const unwritten = (piece) => piece.text.trim() === '';
+  let current = -1;
+
+  if (window.marked) {
+    marked.use({
+      breaks: true,
+      renderer: {
+        // An image with a title becomes a figure, with the title as its caption.
+        // A path ending in #turn makes a plate that gives a quarter turn when tapped.
+        image(href, title, text) {
+          const turns = href.endsWith('#turn');
+          const src = (turns ? href.slice(0, -'#turn'.length) : href).replace(/"/g, '&quot;');
+          if (turns) {
+            return `<figure class="turning"><span class="turn" role="button" tabindex="0" aria-pressed="false" aria-label="Turn the plate"><img src="${src}" alt="${text}"></span>${title ? `<figcaption>${title}</figcaption>` : ''}<p><small><i>(Tap the plate to turn it.)</i></small></p></figure>`;
+          }
+          if (!title) return false;
+          return `<figure><img src="${src}" alt="${text}" loading="lazy"><figcaption>${title}</figcaption></figure>`;
+        },
+      },
+    });
+  }
+
+  // Math is lifted out before Markdown runs, so underscores and backslashes reach MathJax intact.
+  const MATH = /(```[\s\S]*?```|`[^`\n]*`)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(^|[^\\$])\$(?=\S)((?:\\\$|[^$\n])+?)\$(?!\d)/g;
+
+  function render(text) {
+    if (!window.marked) {
+      return text.split(/\n{2,}/).map((para) => `<p>${esc(para).replace(/\n/g, '<br>')}</p>`).join('');
+    }
+    const math = [];
+    const stash = (tex) => `${math.push(tex) - 1}`;
+    const source = text.replace(MATH, (match, code, display1, display2, inline1, before, inline2) => {
+      if (code) return match;
+      if (inline2 !== undefined) return /\s$/.test(inline2) ? match : before + stash(`\\(${esc(inline2)}\\)`);
+      if (inline1 !== undefined) return stash(`\\(${esc(inline1)}\\)`);
+      return stash(`\\[${esc(display1 ?? display2)}\\]`);
+    });
+    return marked.parse(source).replace(/(\d+)/g, (_, i) => math[i]);
+  }
+
+  window.typesetPost = () => {
+    if (!window.MathJax || !MathJax.typesetPromise) return;
+    MathJax.typesetClear([main]);
+    MathJax.typesetPromise([main]).catch((err) => console.error(err));
+  };
+
+  const marker = (piece) => (unwritten(piece) ? ' <i>(not written yet)</i>' : piece.draft ? ' <i>(draft)</i>' : '');
+
+  function showContents() {
+    current = -1;
+    document.title = POST.title;
+    const sections = pieces.map((piece) => `
+      <li><a href="#${piece.id}">${piece.id} ${esc(piece.title)}</a>${marker(piece)}</li>`).join('');
+    main.innerHTML = `
+      <h1>${esc(POST.title)}</h1>
+      ${POST.author ? `<p><i>${esc(POST.author)}</i></p>` : ''}
+      ${POST.date ? `<p><i>${esc(POST.date)}</i></p>` : ''}
+      <hr>
+      <h2>Contents</h2>
+      <ul>${sections}</ul>
+      <hr>`;
+  }
+
+  // Old-style navigation lines: Next, Up and Previous.
+  function nav(piece, prev, next) {
+    return [
+      next && `<b>Next:</b> <a href="#${next.id}">${next.id} ${esc(next.title)}</a>`,
+      `<b>Up:</b> <a href="#contents">Contents</a>`,
+      prev && `<b>Previous:</b> <a href="#${prev.id}">${prev.id} ${esc(prev.title)}</a>`,
+    ].filter(Boolean).join('<br>');
+  }
+
+  function showPiece(i) {
+    current = i;
+    const piece = pieces[i];
+    const prev = pieces[i - 1];
+    const next = pieces[i + 1];
+    document.title = `${piece.title} - ${POST.title}`;
+    main.innerHTML = `
+      <p>${nav(piece, prev, next)}</p>
+      <hr>
+      <div class="piece">
+        <h1>${piece.id} ${esc(piece.title)}</h1>
+        ${piece.subtitle ? `<p><i>${esc(piece.subtitle)}</i></p>` : ''}
+        ${piece.draft && !unwritten(piece) ? '<p><i>Draft.</i></p>' : ''}
+        ${body(piece)}
+      </div>
+      <hr>
+      ${responsesSection()}
+      <p>${nav(piece, prev, next)}</p>`;
+    window.typesetPost();
+    if (POST.responses) loadResponses(piece);
+  }
+
+  // Text between a line ":::panel" and a line ":::" goes in a side panel, right of a vertical rule.
+  const PANEL = /^:::panel[ \t]*\n([\s\S]*?)\n:::[ \t]*$/m;
+  function body(piece) {
+    if (unwritten(piece)) return '<div class="text"><p><i>Not written yet.</i></p></div>';
+    const panel = piece.text.match(PANEL);
+    if (!panel) return `<div class="text">${render(piece.text)}</div>`;
+    const rest = (piece.text.slice(0, panel.index) + piece.text.slice(panel.index + panel[0].length)).trim();
+    return `<div class="cols"><div class="text">${render(rest)}</div><div class="vrule"></div><div class="text panel">${render(panel[1])}</div></div>`;
+  }
+
+  // Readers' responses, kept by a Google Apps Script (responses.gs). Only the public site has its
+  // address, as POST.responses; the claude.ai copies can't reach it, so they show no responses.
+  const responseKey = (piece) => piece.file.replace(/\.md$/, '');
+
+  function responsesSection() {
+    if (!POST.responses) return '';
+    return `
+      <div class="responses tex2jax_ignore">
+        <h2>Responses</h2>
+        <div class="list"><p><i>Loading responses...</i></p></div>
+        <p><button type="button" class="respond">Post a response</button></p>
+        <form hidden>
+          <p><label>Your email<br><input type="email" name="email" required maxlength="254" size="40" autocomplete="email"></label></p>
+          <p><label>Your response<br><textarea name="text" required maxlength="5000" rows="8" cols="60"></textarea></label></p>
+          <p hidden><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+          <p><button type="submit">Send</button> <small><i>Your email is shown under your response.</i></small></p>
+        </form>
+        <p class="status" role="status"></p>
+      </div>
+      <hr>`;
+  }
+
+  // Each response is signed "- email" on the line under it, unless the script leaves its email out.
+  function showResponses(list) {
+    const date = (time) => (time ? new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+    const tag = (email) => (email ? `<br>- ${esc(email)}` : '');
+    main.querySelector('.responses .list').innerHTML = list.length
+      ? `<dl>${list.map((r) => `<dt><i>${date(r.time)}</i></dt><dd><p>${esc(r.text).replace(/\n/g, '<br>')}${tag(r.email)}</p></dd>`).join('')}</dl>`
+      : '<p><i>No responses yet.</i></p>';
+  }
+
+  async function loadResponses(piece) {
+    try {
+      const reply = await (await fetch(`${POST.responses}?page=${encodeURIComponent(responseKey(piece))}`)).json();
+      if (pieces[current] === piece) showResponses(reply.responses);
+    } catch {
+      if (pieces[current] === piece) main.querySelector('.responses .list').innerHTML = '<p><i>Responses could not be loaded.</i></p>';
+    }
+  }
+
+  function route() {
+    const i = pieces.findIndex((piece) => piece.id === location.hash.slice(1));
+    if (i < 0) showContents(); else showPiece(i);
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (current < 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.closest && event.target.closest('input, textarea, select, [contenteditable]')) return;
+    const target = event.key === 'ArrowLeft' ? pieces[current - 1] : event.key === 'ArrowRight' ? pieces[current + 1] : null;
+    if (target) location.hash = target.id;
+  });
+  // A tap, Enter or Space gives a plate its quarter turn; the next one turns it back.
+  const turn = (plate) => plate.setAttribute('aria-pressed', String(plate.getAttribute('aria-pressed') !== 'true'));
+  main.addEventListener('click', (event) => {
+    const plate = event.target.closest('.turn');
+    if (plate) turn(plate);
+  });
+  main.addEventListener('keydown', (event) => {
+    const plate = event.target.closest && event.target.closest('.turn');
+    if (plate && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      turn(plate);
+    }
+  });
+  // "Post a response" opens the form; a sent response shows at once in the list above it.
+  main.addEventListener('click', (event) => {
+    if (!event.target.closest('.respond')) return;
+    const form = main.querySelector('.responses form');
+    form.hidden = false;
+    main.querySelector('.responses .status').textContent = '';
+    form.elements.email.focus();
+  });
+  const SEND_ERRORS = {
+    invalid: 'Please give a valid email and a response of at most 5,000 characters.',
+    busy: 'Many responses have come in just now. Please try again in a few minutes.',
+  };
+  main.addEventListener('submit', async (event) => {
+    const form = event.target.closest('.responses form');
+    if (!form) return;
+    event.preventDefault();
+    const piece = pieces[current];
+    const status = main.querySelector('.responses .status');
+    const send = form.querySelector('button[type="submit"]');
+    send.disabled = true;
+    status.textContent = 'Sending...';
+    try {
+      const { email, text, website } = form.elements;
+      const body = new URLSearchParams({ page: responseKey(piece), email: email.value, text: text.value, website: website.value });
+      const reply = await (await fetch(POST.responses, { method: 'POST', body })).json();
+      if (!reply.ok) throw new Error(reply.error);
+      if (pieces[current] !== piece) return;
+      showResponses(reply.responses);
+      text.value = '';
+      form.hidden = true;
+      status.textContent = 'Thank you. Your response is posted above.';
+    } catch (err) {
+      status.textContent = SEND_ERRORS[err.message] || 'Your response could not be sent. Please try again later.';
+    } finally {
+      send.disabled = false;
+    }
+  });
+  window.addEventListener('hashchange', route);
+  // A preview build can name the section it opens on.
+  if (!location.hash && POST.start) history.replaceState(null, '', `#${POST.start}`);
+  route();
+})();
+</script>
+</body>
+</html>
