@@ -49,6 +49,13 @@ git worktree add --detach "$WORKTREE" >/dev/null
   cp "$REPO_ROOT/docs/index.html" index.html
   touch .nojekyll            # doc-gen4 emits files beginning with "_"; bypass Jekyll
 
+  # The essay "Presentation and query" is published to gh-pages separately, in
+  # presentation-and-query/. Carry that folder over from the live branch, so a refresh keeps it.
+  git fetch -q origin gh-pages || true
+  if git cat-file -e origin/gh-pages:presentation-and-query 2>/dev/null; then
+    git archive origin/gh-pages presentation-and-query | tar -x
+  fi
+
   git add -A
   git commit -m "Deploy docs ($(date -u +%Y-%m-%dT%H:%M:%SZ))" >/dev/null
   git push --force origin gh-pages
